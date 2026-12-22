@@ -14,6 +14,8 @@
   --serif:"Merriweather",Georgia,"Times New Roman",serif; --sans:"Lato","Segoe UI",system-ui,-apple-system,sans-serif;
 }
 *{box-sizing:border-box}
+::selection{background:var(--amarillo);color:var(--negro)}
+td,.num,.tarjeta .n{font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--fondo);color:var(--texto);font-family:var(--sans);font-size:16px;line-height:1.5}
@@ -65,7 +67,7 @@ button,select{font:inherit;color:inherit}
 .orden button+button{border-left:1px solid var(--linea)}
 .orden button[aria-pressed="true"]{background:var(--negro);color:#fff}
 
-.muro-cab,.muro .fila{display:grid;grid-template-columns:240px minmax(0,1fr) 90px 110px 110px;gap:16px;align-items:center}
+.muro-cab,.muro .fila{display:grid;grid-template-columns:240px minmax(0,1fr) 90px 100px 110px 100px;gap:16px;align-items:center}
 .muro-cab{font-size:13px;color:var(--gris2);padding:0 10px 8px}
 .muro .fila{width:100%;border:0;background:none;text-align:left;padding:6px 10px;border-radius:4px;cursor:pointer;font-size:15px}
 .muro .fila:hover{background:#f6f6f6}
@@ -104,7 +106,7 @@ td.desc{color:var(--gris);white-space:normal;min-width:180px}
 @media (max-width:1000px){
   .dos{grid-template-columns:1fr}
   .muro-cab,.muro .fila{grid-template-columns:110px minmax(0,1fr) 70px 80px}
-  .muro-cab span:nth-child(4),.muro .fila>span:nth-child(4){display:none}
+  .muro-cab span:nth-child(4),.muro .fila>span:nth-child(4),.muro-cab span:nth-child(5),.muro .fila>span:nth-child(5){display:none}
   .nom{display:none}
   .contenido{padding:0 18px 40px} .cabecera-in{padding:22px 18px}
   #lblSede select,.filtros select{min-width:0;width:100%} .filtros{margin-left:0;width:100%}
@@ -155,7 +157,7 @@ var SEDES = [['AL','Alameda'],['AO','Alonso Ovalle'],['AV','Antonio Varas'],['CO
   ['SJ','San Joaquín'],['VA','Valparaíso'],['VM','Viña del Mar']];
 // Fuera de este inventario: campus Arauco, Nacimiento y Villarrica, y sede Melipilla (se ignoran aunque tengan datos)
 var EXCLUIDAS = ['AR','NA','VR','ME'];
-var NOTA_ALCANCE = 'No considera campus ni sede Melipilla';
+var NOTA_ALCANCE = 'No considera campus, sede Melipilla ni ítems dados de baja';
 var TIPOS = {AV:'Audiovisual','AV-EQUIP':'Equipo audiovisual',BKAD:'Libro Alta Demanda',BKCG:'Libro Colección General',
   BKDG:'Libro Digital',BKRE:'Libro Recreación',BKRF:'Libro Referencia',CAAD:'Calculadora Alta Demanda',CARF:'Calculadora Referencia',
   CDAD:'CDROM Alta Demanda',CDCG:'CDROM Colección General',CDRE:'CDROM Recreación',CDRF:'CDROM Referencia',DIRF:'Diapositivas',
@@ -168,17 +170,20 @@ var TIPOS = {AV:'Audiovisual','AV-EQUIP':'Equipo audiovisual',BKAD:'Libro Alta D
   VDRE:'Videojuego Recreación',VDRF:'Video Referencia'};
 
 // Orden y color de cada categoría. Si en la planilla aparece una categoría nueva, se agrega sola al final (ver procesar).
-var CATS = ['Disponibles','Prestados','Bodega local','Reparación y empaste','Transferidos','Retirados de colección','En valorización','Extraviados y perdidos','Bajas'];
+var CATS = ['Disponibles','Prestados','Bodega local','Reparación y empaste','Transferidos','Retirados de colección','En valorización','Extraviados y perdidos'];
+// Fuera del panel por ahora: las bajas no se registraron en todas las bibliotecas.
+var EXCLUIR_ESTADOS = ['Baja'];
 // La planilla agrupa Retirado + En valorización como "Para valorizar"; el panel los muestra por separado.
 var CAT_POR_ESTADO = {'Retirado de colección':'Retirados de colección','En valorización':'En valorización'};
-var COLOR = {'Disponibles':'#2e9e5b','Prestados':'#2f6fb3','Bodega local':'#7b5ea7','Reparación y empaste':'#14a3a3','Transferidos':'#c2549d',
-  'Para valorizar':'#e8a400','Retirados de colección':'#e8a400','En valorización':'#c25e00','Extraviados y perdidos':'#d64545','Bajas':'#5f6b78'};
+// Paleta categórica: un tono único por categoría y por estado (hue y luminosidad separados; distancia mínima OKLab ≈ 12).
+var COLOR = {'Disponibles':'#1f9d57','Prestados':'#2a62c9','Bodega local':'#9b5de5','Reparación y empaste':'#1fb9d6','Transferidos':'#d6479a',
+  'Retirados de colección':'#e5a800','En valorización':'#f26a1b','Extraviados y perdidos':'#b3122b'};
 var COLORES_EXTRA = ['#8a6d3b','#3f4f9f','#7a8f1f','#b35c1e'];
 var ORDEN_ESTADOS = ['Disponible','Prestado','Bodega local','Reparación y empaste','Transferido','Retirado de colección','En valorización',
-  'Extraviado','Ítem extraviado','Perdido','Pérdida asumida','Perdido/confirmado','Perdido/pagado','Baja'];
-var TONO = {'Bodega local':'#7b5ea7','Reparación y empaste':'#14a3a3','Transferido':'#c2549d','Baja':'#5f6b78','Disponible':'#2e9e5b','Prestado':'#2f6fb3','Retirado de colección':'#e8a400','En valorización':'#c25e00',
-  'Extraviado':'#d64545','Ítem extraviado':'#f09a9a','Perdido':'#a32f2f','Pérdida asumida':'#e8735f',
-  'Perdido/confirmado':'#6e1c1c','Perdido/pagado':'#c96b6b'};
+  'Extraviado','Ítem extraviado','Perdido','Pérdida asumida','Perdido/confirmado','Perdido/pagado'];
+var TONO = {'Disponible':'#1f9d57','Prestado':'#2a62c9','Bodega local':'#9b5de5','Reparación y empaste':'#1fb9d6','Transferido':'#d6479a',
+  'Retirado de colección':'#e5a800','En valorización':'#f26a1b',
+  'Extraviado':'#b3122b','Perdido':'#5a0f24','Pérdida asumida':'#f4a0a0','Perdido/confirmado':'#7a4a1e','Ítem extraviado':'#c08a6e','Perdido/pagado':'#7c8794'};
 var SECCIONES = [['estado','Estado de la colección'],['valorizar','Material a valorizar'],['extraviados','Extraviados y perdidos'],['tipos','Por tipo de ítem']];
 
 var D = {datos:[], cargas:[], procesos:[], nombre:{}, catEstado:{}, listo:false};
@@ -220,7 +225,7 @@ function procesar(filasDatos,filasPub){
   D.datos=filasDatos.slice(1).map(function(r){
     return [String(r[a[0]]||'').trim(),String(r[a[1]]||'').trim().toUpperCase(),String(r[a[2]]||'').trim().toUpperCase(),
             String(r[a[3]]||'').trim(),String(r[a[4]]||'').trim(),num(r[a[5]])];
-  }).filter(function(r){return r[0]&&r[1]&&r[5]&&r[4]&&!/^total/.test(norm(r[4]))&&!/[<>"&]/.test(r[3]+r[4])&&EXCLUIDAS.indexOf(r[1])<0;});
+  }).filter(function(r){return r[0]&&r[1]&&r[5]&&r[4]&&EXCLUIR_ESTADOS.indexOf(r[3])<0&&norm(r[4])!=='bajas'&&!/^total/.test(norm(r[4]))&&!/[<>"&]/.test(r[3]+r[4])&&EXCLUIDAS.indexOf(r[1])<0;});
   D.datos.forEach(function(r){if(CAT_POR_ESTADO[r[3]]) r[4]=CAT_POR_ESTADO[r[3]];});
   D.datos.forEach(function(r){
     if(CATS.indexOf(r[4])<0){COLOR[r[4]]=COLORES_EXTRA[CATS.length%COLORES_EXTRA.length]; CATS.push(r[4]);}
@@ -342,22 +347,23 @@ function secEstado(A,a){
     var crit={
       codigo:function(x,y){return x.c<y.c?-1:1;},
       tamano:function(x,y){return y.a.total-x.a.total;},
-      valorizar:function(x,y){return pv(y.a)/y.a.total-pv(x.a)/x.a.total;},
+      retirados:function(x,y){return y.a.cat['Retirados de colección']/y.a.total-x.a.cat['Retirados de colección']/x.a.total;},
+      enval:function(x,y){return y.a.cat['En valorización']/y.a.total-x.a.cat['En valorización']/x.a.total;},
       extraviados:function(x,y){return y.a.cat['Extraviados y perdidos']/y.a.total-x.a.cat['Extraviados y perdidos']/x.a.total;}};
     var con=filas.filter(function(f){return f.a;}).sort(crit[S.orden]), sin=filas.filter(function(f){return !f.a;});
-    var botones=[['codigo','Código'],['tamano','Tamaño'],['valorizar','% para valorizar'],['extraviados','% extraviados']].map(function(b){
+    var botones=[['codigo','Código'],['tamano','Tamaño'],['retirados','% retirados'],['enval','% en valorización'],['extraviados','% extraviados']].map(function(b){
       return '<button data-orden="'+b[0]+'" aria-pressed="'+(S.orden===b[0])+'">'+b[1]+'</button>';}).join('');
     h+='<section class="panel"><div class="panel-cab"><h3>Distribución por biblioteca</h3>'+ley+'<div class="orden" role="group" aria-label="Ordenar">'+botones+'</div></div>'+
-      '<div class="muro-cab"><span>Biblioteca</span><span>Distribución de la colección</span><span class="num">Ítems</span><span class="num">% para valorizar</span><span class="num">% extraviados</span></div><div class="muro">'+
+      '<div class="muro-cab"><span>Biblioteca</span><span>Distribución de la colección</span><span class="num">Ítems</span><span class="num">% retirados</span><span class="num">% en valorización</span><span class="num">% extraviados</span></div><div class="muro">'+
       con.map(function(f){var x=f.a; return '<button class="fila" data-sede="'+f.c+'" title="Ver '+esc(D.nombre[f.c])+'"><span>'+etqSede(f.c)+'</span>'+
         barraApilada(CATS.map(function(c){return [c,x.cat[c],COLOR[c]];}),x.total)+
-        '<span class="num">'+fmt(x.total)+'</span><span class="num">'+pct(pv(x),x.total)+'</span><span class="num">'+pct(x.cat['Extraviados y perdidos'],x.total)+'</span></button>';}).join('')+
-      sin.map(function(f){return '<button class="fila pendiente" data-sede="'+f.c+'"><span>'+etqSede(f.c)+'</span><span class="barra">Pendiente de carga</span><span class="num">–</span><span class="num">–</span><span class="num">–</span></button>';}).join('')+
+        '<span class="num">'+fmt(x.total)+'</span><span class="num">'+pct(x.cat['Retirados de colección'],x.total)+'</span><span class="num">'+pct(x.cat['En valorización'],x.total)+'</span><span class="num">'+pct(x.cat['Extraviados y perdidos'],x.total)+'</span></button>';}).join('')+
+      sin.map(function(f){return '<button class="fila pendiente" data-sede="'+f.c+'"><span>'+etqSede(f.c)+'</span><span class="barra">Pendiente de carga</span><span class="num">–</span><span class="num">–</span><span class="num">–</span><span class="num">–</span></button>';}).join('')+
       '</div><p class="nota">Haz clic en una biblioteca para ver su detalle.</p></section>';
-    EXCEL=[{hoja:'Por biblioteca',filas:[['Código','Biblioteca','Fecha de corte','Ítems'].concat(CATS,['Total a valorizar','% disponibles','% para valorizar','% extraviados y perdidos'])]
+    EXCEL=[{hoja:'Por biblioteca',filas:[['Código','Biblioteca','Fecha de corte','Ítems'].concat(CATS,['Total a valorizar','% disponibles','% retirados','% en valorización','% extraviados y perdidos'])]
       .concat(con.map(function(f){var x=f.a,c=A.cargas[f.c]; return [f.c,D.nombre[f.c],c?c[3]:'',x.total].concat(CATS.map(function(k){return x.cat[k];}),
-        [valorizar(x),pctN(x.cat['Disponibles'],x.total),pctN(pv(x),x.total),pctN(x.cat['Extraviados y perdidos'],x.total)]);}))
-      .concat([['Total','Toda la red','',A.red.total].concat(CATS.map(function(k){return A.red.cat[k];}),[valorizar(A.red),pctN(A.red.cat['Disponibles'],A.red.total),pctN(pv(A.red),A.red.total),pctN(A.red.cat['Extraviados y perdidos'],A.red.total)])])}];
+        [valorizar(x),pctN(x.cat['Disponibles'],x.total),pctN(x.cat['Retirados de colección'],x.total),pctN(x.cat['En valorización'],x.total),pctN(x.cat['Extraviados y perdidos'],x.total)]);}))
+      .concat([['Total','Toda la red','',A.red.total].concat(CATS.map(function(k){return A.red.cat[k];}),[valorizar(A.red),pctN(A.red.cat['Disponibles'],A.red.total),pctN(A.red.cat['Retirados de colección'],A.red.total),pctN(A.red.cat['En valorización'],A.red.total),pctN(A.red.cat['Extraviados y perdidos'],A.red.total)])])}];
   } else {
     var comp=CATS.map(function(c){var ps=pctN(a.cat[c],a.total),pr=pctN(A.red.cat[c],A.red.total);
       return '<div class="comp"><div class="fila1"><span>'+sq(COLOR[c])+' '+c+'</span><span class="num"><b>'+pct(a.cat[c],a.total)+'</b> <span style="color:var(--gris2)">red '+pct(A.red.cat[c],A.red.total)+'</span></span></div>'+
@@ -381,7 +387,6 @@ function secEstado(A,a){
 function secValorizar(A,a){
   var ret=a.est['Retirado de colección']||0, env=a.est['En valorización']||0, ext=a.cat['Extraviados y perdidos'];
   var h='<div class="tarjetas">'+tarjeta(fmt(valorizar(a)),'ítems a valorizar en total',null,pct(valorizar(a),a.total)+' de la colección')+
-    tarjeta(fmt(pv(a)),'para valorizar',COLOR['Para valorizar'],'Retirados y en valorización')+
     tarjeta(fmt(ret),'retirados de colección',TONO['Retirado de colección'])+
     tarjeta(fmt(env),'en valorización',TONO['En valorización'])+
     tarjeta(fmt(ext),'extraviados y perdidos (valorizar por baja)',COLOR['Extraviados y perdidos'])+'</div>';
@@ -392,9 +397,9 @@ function secValorizar(A,a){
     var max=lista.length?valorizar(A.porSede[lista[0]]):1;
     h+='<section class="panel"><div class="panel-cab"><h3>Material a valorizar por biblioteca</h3>'+ley+'</div>'+
       (lista.map(function(c){return hbar('<button class="enlace" data-sede="'+c+'" style="color:inherit;text-decoration:none">'+etqSede(c)+'</button>',partes(A.porSede[c]),max);}).join('')||'<p class="nota">Sin material a valorizar.</p>')+'</section>';
-    EXCEL=[{hoja:'A valorizar por biblioteca',filas:[['Código','Biblioteca','Retirado de colección','En valorización','Para valorizar','Extraviados y perdidos','Total a valorizar']]
-      .concat(lista.map(function(c){var x=A.porSede[c]; return [c,D.nombre[c],x.est['Retirado de colección']||0,x.est['En valorización']||0,pv(x),x.cat['Extraviados y perdidos'],valorizar(x)];}))
-      .concat([['Total','Toda la red',A.red.est['Retirado de colección']||0,A.red.est['En valorización']||0,pv(A.red),A.red.cat['Extraviados y perdidos'],valorizar(A.red)]])}];
+    EXCEL=[{hoja:'A valorizar por biblioteca',filas:[['Código','Biblioteca','Retirado de colección','En valorización','Extraviados y perdidos','Total a valorizar']]
+      .concat(lista.map(function(c){var x=A.porSede[c]; return [c,D.nombre[c],x.est['Retirado de colección']||0,x.est['En valorización']||0,x.cat['Extraviados y perdidos'],valorizar(x)];}))
+      .concat([['Total','Toda la red',A.red.est['Retirado de colección']||0,A.red.est['En valorización']||0,A.red.cat['Extraviados y perdidos'],valorizar(A.red)]])}];
   } else {
     var tipos=tiposOrden(A.porTipoSede).filter(function(t){return valorizar(A.porTipoSede[t]);});
     var maxT=tipos.length?valorizar(A.porTipoSede[tipos[0]]):1;
@@ -412,7 +417,7 @@ function secValorizar(A,a){
 
 function secExtraviados(A,a){
   var ests=estadosDe(a,'Extraviados y perdidos'), tot=a.cat['Extraviados y perdidos'];
-  var h='<div class="tarjetas">'+tarjeta(fmt(tot),'extraviados y perdidos',COLOR['Extraviados y perdidos'],pct(tot,a.total)+' de la colección'+(S.sede?' (red '+pct(A.red.cat['Extraviados y perdidos'],A.red.total)+')':''))+
+  var h='<div class="tarjetas">'+tarjeta(fmt(tot),'extraviados y perdidos',null,pct(tot,a.total)+' de la colección'+(S.sede?' (red '+pct(A.red.cat['Extraviados y perdidos'],A.red.total)+')':''))+
     ests.map(function(e){return tarjeta(fmt(a.est[e]),e.toLowerCase(),TONO[e]||COLOR['Extraviados y perdidos'],pct(a.est[e],tot)+' de los extraviados');}).join('')+'</div>';
   if(!tot) return h+'<section class="panel vacio"><b>Sin extraviados ni perdidos</b></section>';
   var maxE=Math.max.apply(null,ests.map(function(e){return a.est[e];}));
