@@ -60,6 +60,14 @@ button,select{font:inherit;color:inherit}
 .dos .panel{margin-top:22px}
 .leyenda{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--gris)}
 .leyenda span{display:inline-flex;align-items:center;gap:6px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;width:100%}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--linea);background:#fff;border-radius:999px;padding:6px 12px;font-size:14px;color:var(--negro);cursor:pointer}
+.chip:hover{background:#f6f6f6}
+.chip b{font-variant-numeric:tabular-nums;font-weight:700}
+.chip[aria-pressed="true"]{background:var(--negro);color:#fff;border-color:var(--negro)}
+.chip[aria-pressed="true"]:hover{background:var(--negro)}
+.resumen-filtro{margin:0 0 14px;font-size:15px;color:var(--negro)}
+.f5 .muro-cab,.f5 .muro .fila{grid-template-columns:240px minmax(0,1fr) 120px 130px 130px}
 .sq{display:inline-block;width:11px;height:11px;border-radius:2px;flex:none}
 
 .orden{margin-left:auto;display:flex;border:1px solid var(--linea);border-radius:4px;overflow:hidden}
@@ -107,6 +115,10 @@ td.desc{color:var(--gris);white-space:normal;min-width:180px}
   .dos{grid-template-columns:1fr}
   .muro-cab,.muro .fila{grid-template-columns:110px minmax(0,1fr) 70px 80px}
   .muro-cab span:nth-child(4),.muro .fila>span:nth-child(4),.muro-cab span:nth-child(5),.muro .fila>span:nth-child(5){display:none}
+  .f5 .muro-cab,.f5 .muro .fila{grid-template-columns:44px minmax(0,1fr) 62px 64px;gap:10px}
+  .f5 .muro .fila .nom{display:none}
+  .f5 .muro-cab span:nth-child(4),.f5 .muro .fila>span:nth-child(4){display:revert}
+  .f5 .muro-cab span:nth-child(5),.f5 .muro .fila>span:nth-child(5){display:none}
   .nom{display:none}
   .contenido{padding:0 18px 40px} .cabecera-in{padding:22px 18px}
   #lblSede select,.filtros select{min-width:0;width:100%} .filtros{margin-left:0;width:100%}
@@ -187,7 +199,7 @@ var TONO = {'Disponible':'#1f9d57','Prestado':'#2a62c9','Bodega local':'#9b5de5'
 var SECCIONES = [['estado','Estado de la colección'],['valorizar','Material a valorizar'],['extraviados','Extraviados y perdidos'],['tipos','Por tipo de ítem']];
 
 var D = {datos:[], cargas:[], procesos:[], nombre:{}, catEstado:{}, listo:false};
-var S = {proceso:null, sede:'', seccion:'estado', orden:'codigo'};
+var S = {proceso:null, sede:'', seccion:'estado', orden:'codigo', estado:''};
 var EXCEL = [];
 
 function $(id){return document.getElementById(id);}
@@ -351,19 +363,38 @@ function secEstado(A,a){
       enval:function(x,y){return y.a.cat['En valorización']/y.a.total-x.a.cat['En valorización']/x.a.total;},
       extraviados:function(x,y){return y.a.cat['Extraviados y perdidos']/y.a.total-x.a.cat['Extraviados y perdidos']/x.a.total;}};
     var con=filas.filter(function(f){return f.a;}).sort(crit[S.orden]), sin=filas.filter(function(f){return !f.a;});
+    var fc=S.estado&&CATS.indexOf(S.estado)>=0?S.estado:'';
+    var chips='<div class="chips" role="group" aria-label="Filtrar por estado actual"><button class="chip" data-estado="" aria-pressed="'+(!fc)+'">Todos</button>'+
+      CATS.map(function(c){return '<button class="chip" data-estado="'+esc(c)+'" aria-pressed="'+(fc===c)+'">'+sq(COLOR[c])+esc(c)+' <b>'+fmt(A.red.cat[c])+'</b></button>';}).join('')+'</div>';
+    if(fc){
+      var lista=con.filter(function(f){return f.a.cat[fc]>0;}).sort(function(x,y){return y.a.cat[fc]-x.a.cat[fc]||(x.c<y.c?-1:1);});
+      var cero=con.length-lista.length, tot=A.red.cat[fc];
+      h+='<section class="panel f5"><div class="panel-cab"><h3>Bibliotecas por estado actual</h3></div>'+chips+
+        '<p class="resumen-filtro" style="margin-top:16px">Estado <b>'+esc(fc)+'</b>: <b>'+fmt(tot)+'</b> ítems en <b>'+lista.length+'</b> '+(lista.length===1?'biblioteca':'bibliotecas')+'.</p>'+
+        '<div class="muro-cab"><span>Biblioteca</span><span>Distribución</span><span class="num">Ítems</span><span class="num">% de la biblioteca</span><span class="num">% del total</span></div><div class="muro">'+
+        (lista.length?lista.map(function(f){var x=f.a,n=x.cat[fc]; return '<button class="fila" data-sede="'+f.c+'" title="Ver '+esc(D.nombre[f.c])+'"><span>'+etqSede(f.c)+'</span>'+
+          barraApilada(CATS.map(function(c){return [c,x.cat[c],c===fc?COLOR[c]:'#e3e3e3'];}),x.total)+
+          '<span class="num"><b>'+fmt(n)+'</b></span><span class="num">'+pct(n,x.total)+'</span><span class="num">'+pct(n,tot)+'</span></button>';}).join(''):'<p class="nota">Ninguna biblioteca cargada tiene ítems en este estado.</p>')+
+        (lista.length?'<div class="fila" style="cursor:default;border-top:1px solid var(--linea);margin-top:6px;border-radius:0"><span><b>Total</b></span><span></span><span class="num"><b>'+fmt(tot)+'</b></span><span class="num">'+pct(tot,A.red.total)+'</span><span class="num">100,0%</span></div>':'')+
+        '</div><p class="nota">'+(cero?cero+' '+(cero===1?'biblioteca cargada no tiene':'bibliotecas cargadas no tienen')+' ítems en este estado. ':'')+(sin.length?sin.length+' pendiente'+(sin.length===1?'':'s')+' de carga. ':'')+'Haz clic en una biblioteca para ver su detalle.</p></section>';
+      EXCEL=[{hoja:fc.slice(0,28),filas:[['Código','Biblioteca','Ítems en '+fc.toLowerCase(),'Ítems de la biblioteca','% de la biblioteca','% del total en este estado']]
+        .concat(lista.map(function(f){return [f.c,D.nombre[f.c],f.a.cat[fc],f.a.total,pctN(f.a.cat[fc],f.a.total),pctN(f.a.cat[fc],tot)];}))
+        .concat([['Total','Toda la red',tot,A.red.total,pctN(tot,A.red.total),100]])}];
+    } else {
     var botones=[['codigo','Código'],['tamano','Tamaño'],['retirados','% retirados'],['enval','% en valorización'],['extraviados','% extraviados']].map(function(b){
       return '<button data-orden="'+b[0]+'" aria-pressed="'+(S.orden===b[0])+'">'+b[1]+'</button>';}).join('');
-    h+='<section class="panel"><div class="panel-cab"><h3>Distribución por biblioteca</h3>'+ley+'<div class="orden" role="group" aria-label="Ordenar">'+botones+'</div></div>'+
-      '<div class="muro-cab"><span>Biblioteca</span><span>Distribución de la colección</span><span class="num">Ítems</span><span class="num">% retirados</span><span class="num">% en valorización</span><span class="num">% extraviados</span></div><div class="muro">'+
+    h+='<section class="panel"><div class="panel-cab"><h3>Distribución por biblioteca</h3><div class="orden" role="group" aria-label="Ordenar">'+botones+'</div></div>'+chips+
+      '<div class="muro-cab" style="margin-top:16px"><span>Biblioteca</span><span>Distribución de la colección</span><span class="num">Ítems</span><span class="num">% retirados</span><span class="num">% en valorización</span><span class="num">% extraviados</span></div><div class="muro">'+
       con.map(function(f){var x=f.a; return '<button class="fila" data-sede="'+f.c+'" title="Ver '+esc(D.nombre[f.c])+'"><span>'+etqSede(f.c)+'</span>'+
         barraApilada(CATS.map(function(c){return [c,x.cat[c],COLOR[c]];}),x.total)+
         '<span class="num">'+fmt(x.total)+'</span><span class="num">'+pct(x.cat['Retirados de colección'],x.total)+'</span><span class="num">'+pct(x.cat['En valorización'],x.total)+'</span><span class="num">'+pct(x.cat['Extraviados y perdidos'],x.total)+'</span></button>';}).join('')+
       sin.map(function(f){return '<button class="fila pendiente" data-sede="'+f.c+'"><span>'+etqSede(f.c)+'</span><span class="barra">Pendiente de carga</span><span class="num">–</span><span class="num">–</span><span class="num">–</span><span class="num">–</span></button>';}).join('')+
-      '</div><p class="nota">Haz clic en una biblioteca para ver su detalle.</p></section>';
+      '</div><p class="nota">Haz clic en un estado para ver qué bibliotecas lo tienen, o en una biblioteca para ver su detalle.</p></section>';
     EXCEL=[{hoja:'Por biblioteca',filas:[['Código','Biblioteca','Fecha de corte','Ítems'].concat(CATS,['Total a valorizar','% disponibles','% retirados','% en valorización','% extraviados y perdidos'])]
       .concat(con.map(function(f){var x=f.a,c=A.cargas[f.c]; return [f.c,D.nombre[f.c],c?c[3]:'',x.total].concat(CATS.map(function(k){return x.cat[k];}),
         [valorizar(x),pctN(x.cat['Disponibles'],x.total),pctN(x.cat['Retirados de colección'],x.total),pctN(x.cat['En valorización'],x.total),pctN(x.cat['Extraviados y perdidos'],x.total)]);}))
       .concat([['Total','Toda la red','',A.red.total].concat(CATS.map(function(k){return A.red.cat[k];}),[valorizar(A.red),pctN(A.red.cat['Disponibles'],A.red.total),pctN(A.red.cat['Retirados de colección'],A.red.total),pctN(A.red.cat['En valorización'],A.red.total),pctN(A.red.cat['Extraviados y perdidos'],A.red.total)])])}];
+    }
   } else {
     var comp=CATS.map(function(c){var ps=pctN(a.cat[c],a.total),pr=pctN(A.red.cat[c],A.red.total);
       return '<div class="comp"><div class="fila1"><span>'+sq(COLOR[c])+' '+c+'</span><span class="num"><b>'+pct(a.cat[c],a.total)+'</b> <span style="color:var(--gris2)">red '+pct(A.red.cat[c],A.red.total)+'</span></span></div>'+
@@ -523,6 +554,7 @@ $('pestanas').addEventListener('click',function(e){var b=e.target.closest('[data
 $('selSede').addEventListener('change',function(e){S.sede=e.target.value; escribirURL(); render();});
 $('selProceso').addEventListener('change',function(e){S.proceso=e.target.value; render();});
 $('seccion').addEventListener('click',function(e){
+  var q=e.target.closest('[data-estado]'); if(q){var v=q.getAttribute('data-estado'); S.estado=(S.estado===v?'':v); render(); return;}
   var o=e.target.closest('[data-orden]'); if(o){S.orden=o.getAttribute('data-orden'); render(); return;}
   var d=e.target.closest('[data-descarga]'); if(d){if(d.getAttribute('data-descarga')==='excel') descargarExcel(); else window.print(); return;}
   var s=e.target.closest('[data-sede]'); if(s){S.sede=s.getAttribute('data-sede'); escribirURL(); render(); window.scrollTo(0,0);}
